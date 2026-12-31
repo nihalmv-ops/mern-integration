@@ -2,6 +2,8 @@ const express = require('express');
 const dotenv = require('dotenv');
 const cors = require('cors');
 const connectDB = require('./config/db');
+const authRoutes = require('./routes/authRoutes');
+const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 
 // Load environment variables before using process.env (.env ഫയലിൽ നിന്ന് environment variables ലോഡ് ചെയ്യുന്നു)
 dotenv.config();
@@ -27,40 +29,12 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Handle unmatched routes (നിലവിലില്ലാത്ത routes വന്നാൽ 404 error നൽകുന്നു)
-app.use((req, res, next) => {
-  const error = new Error(`Route not found: ${req.originalUrl}`);
-  error.statusCode = 404;
-  next(error);
-});
+// Mount authentication routes (Authentication routes ബന്ധിപ്പിക്കുന്നു)
+app.use('/api/auth', authRoutes);
 
-// Centralized error-handling middleware (എല്ലാ errors-ഉം ഒരുമിച്ച് കൈകാര്യം ചെയ്യുന്ന middleware)
-app.use((err, req, res, next) => {
-  let statusCode = err.statusCode || 500;
-  let message = err.message || 'Internal Server Error';
-
-  // Mongoose schema validation error
-  if (err.name === 'ValidationError') {
-    statusCode = 400;
-    message = Object.values(err.errors)
-      .map((item) => item.message)
-      .join(', ');
-  }
-
-  // MongoDB duplicate index constraint error (ഉദാഹരണത്തിന് ഒരേ email വീണ്ടും വന്നാൽ)
-  if (err.code === 11000) {
-    statusCode = 409;
-    const duplicateFields = Object.keys(err.keyPattern || {}).join(', ');
-    message = duplicateFields
-      ? `Duplicate value for field(s): ${duplicateFields}`
-      : 'Duplicate key error';
-  }
-
-  res.status(statusCode).json({
-    success: false,
-    message,
-  });
-});
+// 404 handler followed by centralized error-handling middleware
+app.use(notFound);
+app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
