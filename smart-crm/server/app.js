@@ -1,8 +1,9 @@
 const express = require('express');
 const dotenv = require('dotenv');
 const cors = require('cors');
+const connectDB = require('./config/db');
 
-// Load environment variables from .env file (.env ഫയലിൽ നിന്ന് environment variables ലോഡ് ചെയ്യുന്നു)
+// Load environment variables before using process.env (.env ഫയലിൽ നിന്ന് environment variables ലോഡ് ചെയ്യുന്നു)
 dotenv.config();
 
 const app = express();
@@ -35,15 +36,53 @@ app.use((req, res, next) => {
 
 // Centralized error-handling middleware (എല്ലാ errors-ഉം ഒരുമിച്ച് കൈകാര്യം ചെയ്യുന്ന middleware)
 app.use((err, req, res, next) => {
-  const statusCode = err.statusCode || 500;
+  let statusCode = err.statusCode || 500;
+  let message = err.message || 'Internal Server Error';
+
+  // Mongoose schema validation error
+  if (err.name === 'ValidationError') {
+    statusCode = 400;
+    message = Object.values(err.errors)
+      .map((item) => item.message)
+      .join(', ');
+  }
+
+  // MongoDB duplicate index constraint error (ഉദാഹരണത്തിന് ഒരേ email വീണ്ടും വന്നാൽ)
+  if (err.code === 11000) {
+    statusCode = 409;
+    const duplicateFields = Object.keys(err.keyPattern || {}).join(', ');
+    message = duplicateFields
+      ? `Duplicate value for field(s): ${duplicateFields}`
+      : 'Duplicate key error';
+  }
+
   res.status(statusCode).json({
     success: false,
-    message: err.message || 'Internal Server Error',
+    message,
   });
 });
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`SmartCRM server running on http://localhost:${PORT}`);
-});
+/**
+ * Connect to MongoDB first, then start the Express server once.
+ * ഡാറ്റാബേസ് connection വിജയകരമായ ശേഷം മാത്രമേ സെർവർ start ചെയ്യൂ.
+ */
+const startServer = async () => {
+  try {
+    await connectDB();
+    app.listen(PORT, () => {
+      console.log(`SmartCRM server running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error(`Server startup aborted: ${error.message}`);
+    process.exit(1);
+  }
+};
+
+// Prevent duplicate server instances if app.js is imported by tests or scripts
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = app;
