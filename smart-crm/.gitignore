@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Environment variables (Environment variables സുരക്ഷിതമായി ഒഴിവാക്കുന്നു)
+.env
+.env.local
+.env.*.local
+client/.env
+client/.env.local
+server/.env
+server/.env.local
+
+# Build outputs
+dist/
+build/
+client/dist/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
