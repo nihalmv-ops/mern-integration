@@ -53,6 +53,7 @@ smart-crm/
 │   ├── controllers/
 │   │   └── authController.js
 │   ├── middleware/
+│   │   ├── authMiddleware.js
 │   │   └── errorMiddleware.js
 │   ├── models/
 │   │   ├── Customer.js
@@ -144,14 +145,15 @@ npm run build
 2. **Phase 2 – MongoDB Connection & Mongoose Models** *(Completed)*
    - Local MongoDB connection (`smartcrm_db`) via Mongoose
    - `User` and `Customer` schemas with validation and indexes
-3. **Phase 3 – User Registration, Login, Password Hashing & JWT Authentication** *(Current / Completed)*
+3. **Phase 3 – User Registration, Login, Password Hashing & JWT Authentication** *(Completed)*
    - User registration (`POST /api/auth/register`) and login (`POST /api/auth/login`)
    - Password hashing with `bcryptjs` (10 salt rounds) and JWT signing (`jsonwebtoken`, 7-day expiry)
    - Reusable 404 and centralized error-handling middleware
-4. **Phase 4 – Customer & Lead Management (CRUD) & Protected Routes** *(Planned)*
-   - Auth middleware and customer REST endpoints
-5. **Phase 5 – CRM Dashboard, Frontend Auth & Final Documentation** *(Planned)*
-   - Login/Register pages, Dashboard layout, Axios API integration, and final submission
+4. **Phase 4 – JWT Authentication Middleware & Protected Routes** *(Current / Completed)*
+   - `protect` middleware verifying Bearer JWTs and attaching `req.user`
+   - Protected current user profile endpoint (`GET /api/auth/me`)
+5. **Phase 5 – Customer & Lead Management (CRUD) & Frontend Integration** *(Planned)*
+   - Protected customer CRUD endpoints, React Auth UI, Dashboard, and Axios integration
 
 ## Phase 3 – Authentication API Guide
 
@@ -204,3 +206,49 @@ Expected HTTP status codes:
 ### Security Notes
 - **Password Hashing**: Passwords are never saved in plaintext. Before saving to MongoDB, `bcryptjs` generates a random 10-round salt and hashes the password (`bcrypt.hash()`). During login, `bcrypt.compare()` verifies the submitted password against the stored hash.
 - **JWT Authentication**: `jwt.sign()` creates a signed token containing only the user's MongoDB `_id` with a `7d` expiration. JWTs are signed (not encrypted), so confidential data like passwords must never be placed in the payload. Later protected routes will verify tokens using `jwt.verify()`.
+
+## Phase 4 – Protected Profile Route & JWT Middleware
+
+### Protected Endpoint
+`GET /api/auth/me`
+
+### Required Request Header
+```http
+Authorization: Bearer <token>
+```
+
+### How to Obtain a Token & Test
+1. Send `POST http://localhost:5000/api/auth/login` with valid `email` and `password`.
+2. Copy the `token` string from the JSON response.
+3. Send `GET http://localhost:5000/api/auth/me` with header `Authorization: Bearer <token>`.
+
+### Expected Successful Response (`200 OK`)
+```json
+{
+  "success": true,
+  "user": {
+    "_id": "<user_id>",
+    "name": "Sample Student",
+    "email": "student@example.com",
+    "createdAt": "<timestamp>"
+  }
+}
+```
+
+### Expected Unauthorized Responses (`401 Unauthorized`)
+- Missing token:
+  ```json
+  { "success": false, "message": "Authorization token is required" }
+  ```
+- Invalid header format:
+  ```json
+  { "success": false, "message": "Invalid authorization header format" }
+  ```
+- Invalid or expired token:
+  ```json
+  { "success": false, "message": "Invalid token" }
+  ```
+  or
+  ```json
+  { "success": false, "message": "Token has expired" }
+  ```

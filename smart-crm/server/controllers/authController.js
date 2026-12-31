@@ -165,7 +165,29 @@ const loginUser = async (req, res, next) => {
   }
 };
 
+/**
+ * Return the currently authenticated user's profile from req.user.
+ * Route: GET /api/auth/me (Protected)
+ * Login ചെയ്ത ഉപയോക്താവിന്റെ profile വിവരങ്ങൾ തിരികെ നൽകുന്ന controller
+ */
+const getCurrentUser = async (req, res, next) => {
+  try {
+    return res.status(200).json({
+      success: true,
+      user: {
+        _id: req.user._id,
+        name: req.user.name,
+        email: req.user.email,
+        createdAt: req.user.createdAt,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 module.exports = {
   registerUser,
   loginUser,
+  getCurrentUser,
 };
