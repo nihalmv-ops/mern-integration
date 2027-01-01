@@ -59,6 +59,7 @@ smart-crm/
 │   ├── .env.example
 │   ├── index.html
 │   ├── package.json
+│   ├── vercel.json
 │   └── vite.config.js
 ├── server/
 │   ├── config/
@@ -82,7 +83,8 @@ smart-crm/
 │   └── package.json
 ├── screenshots/
 ├── .gitignore
-└── README.md
+├── README.md
+└── render.yaml
 ```
 
 ## Installation & Setup Instructions
@@ -174,6 +176,42 @@ Store assignment evidence screenshots in `smart-crm/screenshots/`:
 - Add/Edit Customer form & Delete confirmation modal
 - Profile page, Postman API responses, and MongoDB Compass (`users` and `customers` collections)
 
+## Production Deployment (MongoDB Atlas + Render + Vercel)
+
+### 1. MongoDB Atlas Setup
+1. Create a free M0 cluster on [MongoDB Atlas](https://www.mongodb.com/atlas).
+2. Create a database user (`Database Access`) with read/write permissions on `smartcrm_db`.
+3. Configure `Network Access` to allow Render's outbound IPs (or restrict to Render static IPs if on a paid tier; avoid unrestricted `0.0.0.0/0` where possible).
+4. Copy the Atlas connection string with database name `smartcrm_db`:
+   ```text
+   mongodb+srv://<db_username>:<db_password>@<cluster_url>/smartcrm_db?retryWrites=true&w=majority
+   ```
+
+### 2. Backend Deployment on Render
+1. Create a **New Web Service** on [Render](https://render.com) connected to `https://github.com/nihalmv-ops/mern-integration.git` (or use `smart-crm/render.yaml`).
+2. Configure build and start settings:
+   - **Root Directory**: `smart-crm/server`
+   - **Build Command**: `npm install`
+   - **Start Command**: `npm start`
+   - **Health Check Path**: `/api/health`
+3. Add Environment Variables in Render:
+   - `NODE_ENV` = `production`
+   - `MONGO_URI` = *(your MongoDB Atlas URI)*
+   - `JWT_SECRET` = *(a strong 64-char random hex secret)*
+   - `CLIENT_URL` = *(your deployed Vercel URL, e.g. `https://your-app.vercel.app`)*
+4. Verify `GET https://<your-render-url>/api/health` returns `{"success":true,"message":"SmartCRM API is running","database":"connected"}`.
+
+### 3. Frontend Deployment on Vercel
+1. Import `https://github.com/nihalmv-ops/mern-integration.git` into [Vercel](https://vercel.com).
+2. Configure project settings:
+   - **Framework Preset**: `Vite`
+   - **Root Directory**: `smart-crm/client`
+   - **Build Command**: `npm run build`
+   - **Output Directory**: `dist`
+3. Add Environment Variable in Vercel:
+   - `VITE_API_URL` = `https://<your-render-url>/api`
+4. Deploy and copy your live Vercel URL back into Render's `CLIENT_URL` variable so CORS allows production requests. (`smart-crm/client/vercel.json` handles SPA route rewrites so refreshing `/dashboard` or `/customers` never returns 404.)
+
 ## Development Phases Summary
 
 1. **Phase 1**: Project Setup and Modular MERN Architecture
@@ -184,3 +222,4 @@ Store assignment evidence screenshots in `smart-crm/screenshots/`:
 6. **Phase 7**: React + Tailwind CSS Frontend UI & Routing
 7. **Phase 8**: Frontend JWT Auth Integration (`AuthContext`, `ProtectedRoute`, Axios Interceptors)
 8. **Phase 10**: Live Dashboard Analytics, Full Customer CRUD Integration, Notifications & Final Polish
+9. **Phase 11**: Production Deployment Configuration (MongoDB Atlas, Render, Vercel)
