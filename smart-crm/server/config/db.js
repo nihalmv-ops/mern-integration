@@ -1,3 +1,4 @@
+const dns = require('dns');
 const mongoose = require('mongoose');
 
 /**
@@ -10,6 +11,18 @@ const connectDB = async () => {
 
   if (!mongoUri) {
     throw new Error('MONGO_URI is missing in environment variables');
+  }
+
+  // On some Windows setups Node DNS defaults to loopback (127.0.0.1), causing mongodb+srv:// SRV lookups to fail.
+  // Windows-ൽ loopback DNS കാരണം Atlas SRV lookup തടസ്സപ്പെട്ടാൽ public DNS ഉപയോഗിക്കുന്നു.
+  if (mongoUri.startsWith('mongodb+srv://')) {
+    const currentDns = dns.getServers();
+    const onlyLoopback =
+      currentDns.length > 0 &&
+      currentDns.every((ip) => ip === '127.0.0.1' || ip === '::1');
+    if (onlyLoopback) {
+      dns.setServers(['8.8.8.8', '1.1.1.1']);
+    }
   }
 
   try {
