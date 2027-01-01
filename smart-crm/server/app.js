@@ -3,6 +3,7 @@ const dotenv = require('dotenv');
 const cors = require('cors');
 const connectDB = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
+const customerRoutes = require('./routes/customerRoutes');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 
 // Load environment variables before using process.env (.env ഫയലിൽ നിന്ന് environment variables ലോഡ് ചെയ്യുന്നു)
@@ -29,8 +30,9 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Mount authentication routes (Authentication routes ബന്ധിപ്പിക്കുന്നു)
+// Mount authentication and customer routes (Authentication, Customer routes ബന്ധിപ്പിക്കുന്നു)
 app.use('/api/auth', authRoutes);
+app.use('/api/customers', customerRoutes);
 
 // 404 handler followed by centralized error-handling middleware
 app.use(notFound);

@@ -51,7 +51,8 @@ smart-crm/
 │   ├── config/
 │   │   └── db.js
 │   ├── controllers/
-│   │   └── authController.js
+│   │   ├── authController.js
+│   │   └── customerController.js
 │   ├── middleware/
 │   │   ├── authMiddleware.js
 │   │   └── errorMiddleware.js
@@ -59,7 +60,8 @@ smart-crm/
 │   │   ├── Customer.js
 │   │   └── User.js
 │   ├── routes/
-│   │   └── authRoutes.js
+│   │   ├── authRoutes.js
+│   │   └── customerRoutes.js
 │   ├── utils/
 │   │   └── generateToken.js
 │   ├── .env.example
@@ -149,11 +151,14 @@ npm run build
    - User registration (`POST /api/auth/register`) and login (`POST /api/auth/login`)
    - Password hashing with `bcryptjs` (10 salt rounds) and JWT signing (`jsonwebtoken`, 7-day expiry)
    - Reusable 404 and centralized error-handling middleware
-4. **Phase 4 – JWT Authentication Middleware & Protected Routes** *(Current / Completed)*
+4. **Phase 4 – JWT Authentication Middleware & Protected Routes** *(Completed)*
    - `protect` middleware verifying Bearer JWTs and attaching `req.user`
    - Protected current user profile endpoint (`GET /api/auth/me`)
-5. **Phase 5 – Customer & Lead Management (CRUD) & Frontend Integration** *(Planned)*
-   - Protected customer CRUD endpoints, React Auth UI, Dashboard, and Axios integration
+5. **Phase 5 – Customer CRUD Backend APIs** *(Current / Completed)*
+   - Protected Create, Read, Update, Delete customer endpoints (`/api/customers`)
+   - Search, status filtering, sorting, pagination, and per-user data isolation
+6. **Phase 6 – Frontend Auth, CRM Dashboard & Axios Integration** *(Planned)*
+   - React login/register pages, Dashboard layout, Axios integration, and final polish
 
 ## Phase 3 – Authentication API Guide
 
@@ -252,3 +257,63 @@ Authorization: Bearer <token>
   ```json
   { "success": false, "message": "Token has expired" }
   ```
+
+## Phase 5 – Customer CRUD Backend APIs
+
+### Overview
+Phase 5 implements full customer management CRUD endpoints protected by JWT authentication. Every query filters by `createdBy: req.user._id` so each user can access and modify only their own customer records.
+
+### Authorization Requirement
+All `/api/customers` endpoints require the Bearer token from `POST /api/auth/login`:
+```http
+Authorization: Bearer <token>
+```
+
+### API Endpoints
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/customers` | Create a new customer (`201`) |
+| `GET` | `/api/customers` | List user's customers with search, filter, sort, pagination (`200`) |
+| `GET` | `/api/customers/:id` | Get a single customer by ID (`200` / `404`) |
+| `PUT` | `/api/customers/:id` | Update a customer (`200` / `404`) |
+| `DELETE` | `/api/customers/:id` | Delete a customer (`200` / `404`) |
+
+### Sample Request Body (`POST /api/customers`)
+```json
+{
+  "name": "Rahul Kumar",
+  "email": "rahul@example.com",
+  "phone": "9876543210",
+  "company": "ABC Technologies",
+  "status": "Lead",
+  "notes": "Interested in CRM services"
+}
+```
+
+### Query Parameters (`GET /api/customers`)
+- **Search**: `?search=rahul` (searches `name`, `email`, `company`, `phone` safely with regex escaping)
+- **Status Filter**: `?status=Lead` (`Lead`, `Active`, or `Inactive`)
+- **Sorting**: `?sortBy=createdAt&order=desc` (whitelisted fields: `createdAt`, `updatedAt`, `name`, `email`, `company`, `status`; order: `asc` or `desc`)
+- **Pagination**: `?page=1&limit=10` (`limit` max `100`)
+
+Combined example:
+```http
+GET /api/customers?search=rahul&status=Lead&page=1&limit=10&sortBy=createdAt&order=desc
+```
+
+### HTTP Status Codes
+- `200 OK`: Customers retrieved, updated, or deleted
+- `201 Created`: Customer created successfully
+- `400 Bad Request`: Validation error, invalid ID format, invalid query parameter, or protected field (`createdBy`) in update payload
+- `401 Unauthorized`: Missing or invalid JWT token
+- `404 Not Found`: Customer not found or belongs to a different user
+- `409 Conflict`: Duplicate customer email for the same user
+
+### Run & Test in Postman
+1. Start the backend server:
+   ```bash
+   cd server
+   npm run dev
+   ```
+2. Login via `POST http://localhost:5000/api/auth/login` and copy the returned `token`.
+3. Set **Authorization → Bearer Token** in Postman using `{{token}}` and test `POST`, `GET`, `PUT`, and `DELETE` requests against `http://localhost:5000/api/customers`.

@@ -7,6 +7,8 @@ const customerSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Customer name is required'],
       trim: true,
+      minlength: [2, 'Customer name must be at least 2 characters long'],
+      maxlength: [100, 'Customer name cannot exceed 100 characters'],
     },
     email: {
       type: String,

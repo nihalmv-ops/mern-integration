@@ -36,7 +36,9 @@ const errorHandler = (err, req, res, next) => {
   // MongoDB duplicate index constraint error (ഉദാഹരണത്തിന് ഒരേ email വീണ്ടും വന്നാൽ)
   if (err.code === 11000) {
     statusCode = 409;
-    if (err.keyPattern && err.keyPattern.email && !err.keyPattern.createdBy) {
+    if (err.keyPattern && err.keyPattern.createdBy && err.keyPattern.email) {
+      message = 'A customer with this email already exists';
+    } else if (err.keyPattern && err.keyPattern.email) {
       message = 'Email is already registered';
     } else {
       const duplicateFields = Object.keys(err.keyPattern || {}).join(', ');
