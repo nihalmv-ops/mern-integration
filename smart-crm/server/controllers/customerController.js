@@ -355,10 +355,122 @@ const deleteCustomer = async (req, res, next) => {
   }
 };
 
+/**
+ * Get aggregate customer statistics, 6-month growth data, and 5 most recent customers
+ * belonging strictly to the logged-in user.
+ * Route: GET /api/customers/stats (Protected)
+ * ഉപയോക്താവിന്റെ customer സ്ഥിതിവിവരക്കണക്കുകളും വളർച്ചാ ഗ്രാഫ് ഡാറ്റയും നൽകുന്നു
+ */
+const getCustomerStats = async (req, res, next) => {
+  try {
+    const userId = new mongoose.Types.ObjectId(req.user._id);
+
+    // Aggregate counts by status for this user only
+    const statusAggregation = await Customer.aggregate([
+      { $match: { createdBy: userId } },
+      { $group: { _id: '$status', count: { $sum: 1 } } },
+    ]);
+
+    const statusMap = { Lead: 0, Active: 0, Inactive: 0 };
+    for (const item of statusAggregation) {
+      if (Object.hasOwn(statusMap, item._id)) {
+        statusMap[item._id] = item.count;
+      }
+    }
+
+    const total = statusMap.Lead + statusMap.Active + statusMap.Inactive;
+
+    // Build chronological 6-month window ending in current month
+    const now = new Date();
+    const startMonth = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1, 0, 0, 0, 0)
+    );
+
+    const priorCount = await Customer.countDocuments({
+      createdBy: userId,
+      createdAt: { $lt: startMonth },
+    });
+
+    const monthlyAggregation = await Customer.aggregate([
+      {
+        $match: {
+          createdBy: userId,
+          createdAt: { $gte: startMonth },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            year: { $year: '$createdAt' },
+            month: { $month: '$createdAt' },
+          },
+          count: { $sum: 1 },
+        },
+      },
+    ]);
+
+    const monthlyMap = new Map();
+    for (const entry of monthlyAggregation) {
+      const key = `${entry._id.year}-${String(entry._id.month).padStart(2, '0')}`;
+      monthlyMap.set(key, entry.count);
+    }
+
+    const monthlyGrowth = [];
+    let runningTotal = priorCount;
+    for (let offset = 5; offset >= 0; offset -= 1) {
+      const d = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - offset, 1)
+      );
+      const year = d.getUTCFullYear();
+      const month = d.getUTCMonth() + 1;
+      const key = `${year}-${String(month).padStart(2, '0')}`;
+      const label = d.toLocaleDateString('en-US', {
+        month: 'short',
+        year: '2-digit',
+        timeZone: 'UTC',
+      });
+      const count = monthlyMap.get(key) || 0;
+      runningTotal += count;
+      monthlyGrowth.push({
+        month: key,
+        label,
+        count,
+        cumulative: runningTotal,
+      });
+    }
+
+    // Latest 5 customers for this user
+    const recentCustomers = await Customer.find({ createdBy: userId })
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .select('name email company status createdAt');
+
+    return res.status(200).json({
+      success: true,
+      summary: {
+        total,
+        active: statusMap.Active,
+        leads: statusMap.Lead,
+        inactive: statusMap.Inactive,
+      },
+      statusDistribution: [
+        { status: 'Active', count: statusMap.Active },
+        { status: 'Lead', count: statusMap.Lead },
+        { status: 'Inactive', count: statusMap.Inactive },
+      ],
+      monthlyGrowth,
+      recentCustomers,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 module.exports = {
   createCustomer,
   getCustomers,
   getCustomerById,
   updateCustomer,
   deleteCustomer,
+  getCustomerStats,
 };

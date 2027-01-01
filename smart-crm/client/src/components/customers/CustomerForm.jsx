@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Input from '../common/Input';
 import Select from '../common/Select';
 import Button from '../common/Button';
 import Card from '../common/Card';
+import ErrorMessage from '../common/ErrorMessage';
 
 const STATUS_OPTIONS = [
   { value: 'Lead', label: 'Lead' },
@@ -13,22 +14,29 @@ const STATUS_OPTIONS = [
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_REGEX = /^(?=(?:.*\d){7,15})[+\d\s()-]{7,20}$/;
 
+const EMPTY_VALUES = {
+  name: '',
+  email: '',
+  phone: '',
+  company: '',
+  status: 'Lead',
+  notes: '',
+};
+
 export default function CustomerForm({
-  initialValues = {
-    name: '',
-    email: '',
-    phone: '',
-    company: '',
-    status: 'Lead',
-    notes: '',
-  },
+  initialValues = EMPTY_VALUES,
   submitLabel = 'Save Customer',
+  isSubmitting = false,
+  apiError = '',
   onSubmit,
   onCancel,
 }) {
   const [formData, setFormData] = useState(initialValues);
   const [errors, setErrors] = useState({});
-  const [previewMessage, setPreviewMessage] = useState('');
+
+  useEffect(() => {
+    setFormData(initialValues);
+  }, [initialValues]);
 
   const validateField = (fieldName, value) => {
     const trimmed = (value || '').trim();
@@ -60,7 +68,6 @@ export default function CustomerForm({
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
-    if (previewMessage) setPreviewMessage('');
   };
 
   const handleBlur = (event) => {
@@ -71,7 +78,7 @@ export default function CustomerForm({
     }
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     const nextErrors = {
@@ -92,25 +99,21 @@ export default function CustomerForm({
     }
 
     if (onSubmit) {
-      onSubmit(formData);
+      await onSubmit({
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
+        company: (formData.company || '').trim(),
+        status: formData.status || 'Lead',
+        notes: (formData.notes || '').trim(),
+      });
     }
-
-    setPreviewMessage(
-      'Form validation passed (Phase 7 UI preview only — backend API integration will be connected in Phase 9).'
-    );
   };
 
   return (
     <Card>
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
-        {previewMessage && (
-          <div
-            role="status"
-            className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-800"
-          >
-            {previewMessage}
-          </div>
-        )}
+        {apiError && <ErrorMessage message={apiError} />}
 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Input
@@ -194,10 +197,17 @@ export default function CustomerForm({
         </div>
 
         <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
-          <Button type="button" variant="secondary" onClick={onCancel}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={onCancel}
+            disabled={isSubmitting}
+          >
             Cancel
           </Button>
-          <Button type="submit">{submitLabel}</Button>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? 'Saving...' : submitLabel}
+          </Button>
         </div>
       </form>
     </Card>

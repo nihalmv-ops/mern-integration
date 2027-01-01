@@ -6,11 +6,13 @@ import Input from '../components/common/Input';
 import Button from '../components/common/Button';
 import ErrorMessage from '../components/common/ErrorMessage';
 import { useAuth } from '../context/AuthContext';
+import { useNotification } from '../context/NotificationContext';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Register() {
   const { register } = useAuth();
+  const { showSuccess, showError } = useNotification();
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
@@ -114,13 +116,17 @@ export default function Register() {
         password: formData.password,
       });
 
+      showSuccess('Account created successfully!');
       if (data?.token) {
         navigate('/dashboard', { replace: true });
       } else {
         navigate('/login', { replace: true });
       }
     } catch (error) {
-      setApiError(error.message || 'Registration failed. Please try again.');
+      const message =
+        error.message || 'Registration failed. Please try again.';
+      setApiError(message);
+      showError(message);
     } finally {
       setIsSubmitting(false);
     }

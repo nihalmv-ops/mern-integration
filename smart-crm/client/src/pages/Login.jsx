@@ -6,11 +6,13 @@ import Input from '../components/common/Input';
 import Button from '../components/common/Button';
 import ErrorMessage from '../components/common/ErrorMessage';
 import { useAuth } from '../context/AuthContext';
+import { useNotification } from '../context/NotificationContext';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Login() {
   const { login } = useAuth();
+  const { showSuccess, showError } = useNotification();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -70,18 +72,21 @@ export default function Login() {
 
     setIsSubmitting(true);
     try {
-      await login({
+      const data = await login({
         email: formData.email.trim(),
         password: formData.password,
       });
 
+      showSuccess(`Welcome back, ${data?.user?.name || 'User'}!`);
       const from = location.state?.from;
       const destination = from?.pathname
         ? `${from.pathname}${from.search || ''}`
         : '/dashboard';
       navigate(destination, { replace: true });
     } catch (error) {
-      setApiError(error.message || 'Invalid email or password');
+      const message = error.message || 'Invalid email or password';
+      setApiError(message);
+      showError(message);
     } finally {
       setIsSubmitting(false);
     }

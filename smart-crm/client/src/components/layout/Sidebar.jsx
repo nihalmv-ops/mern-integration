@@ -10,6 +10,7 @@ import {
   Briefcase,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -21,6 +22,7 @@ const NAV_ITEMS = [
 export default function Sidebar({ isOpen, onClose }) {
   const navigate = useNavigate();
   const { logout } = useAuth();
+  const { showInfo } = useNotification();
 
   // Close mobile drawer when Escape key is pressed
   useEffect(() => {
@@ -39,6 +41,7 @@ export default function Sidebar({ isOpen, onClose }) {
   const handleLogout = () => {
     onClose();
     logout();
+    showInfo('You have been signed out.');
     navigate('/login', { replace: true });
   };
 
