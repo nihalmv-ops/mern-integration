@@ -1,18 +1,24 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Briefcase, Eye, EyeOff } from 'lucide-react';
 import Card from '../components/common/Card';
 import Input from '../components/common/Input';
 import Button from '../components/common/Button';
 import ErrorMessage from '../components/common/ErrorMessage';
+import { useAuth } from '../context/AuthContext';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Login() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState({});
+  const [apiError, setApiError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [uiNotice, setUiNotice] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const validateField = (name, value) => {
     const trimmed = (value || '').trim();
@@ -22,7 +28,6 @@ export default function Login() {
     }
     if (name === 'password') {
       if (!value || !value.trim()) return 'Password is required';
-      if (value.length < 8) return 'Password must be at least 8 characters';
     }
     return '';
   };
@@ -33,7 +38,7 @@ export default function Login() {
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
-    if (uiNotice) setUiNotice('');
+    if (apiError) setApiError('');
   };
 
   const handleBlur = (event) => {
@@ -44,8 +49,10 @@ export default function Login() {
     }
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    setApiError('');
+
     const nextErrors = {
       email: validateField('email', formData.email),
       password: validateField('password', formData.password),
@@ -61,9 +68,23 @@ export default function Login() {
       return;
     }
 
-    setUiNotice(
-      'Form validation passed. Backend JWT login will be connected in Phase 8.'
-    );
+    setIsSubmitting(true);
+    try {
+      await login({
+        email: formData.email.trim(),
+        password: formData.password,
+      });
+
+      const from = location.state?.from;
+      const destination = from?.pathname
+        ? `${from.pathname}${from.search || ''}`
+        : '/dashboard';
+      navigate(destination, { replace: true });
+    } catch (error) {
+      setApiError(error.message || 'Invalid email or password');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -83,16 +104,7 @@ export default function Login() {
 
         <Card>
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
-            {errors.form && <ErrorMessage message={errors.form} />}
-
-            {uiNotice && (
-              <div
-                role="status"
-                className="rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-3 text-sm text-indigo-800"
-              >
-                {uiNotice}
-              </div>
-            )}
+            {apiError && <ErrorMessage message={apiError} />}
 
             <Input
               id="login-email"
@@ -138,31 +150,25 @@ export default function Login() {
               }
             />
 
-            <Button type="submit" size="lg" className="w-full">
-              Sign In
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? 'Signing in...' : 'Sign In'}
             </Button>
           </form>
 
-          <div className="mt-6 space-y-3 border-t border-slate-200 pt-4 text-center text-sm text-slate-600">
-            <p>
-              Don&apos;t have an account?{' '}
-              <Link
-                to="/register"
-                className="font-semibold text-indigo-600 hover:text-indigo-700"
-              >
-                Create an account
-              </Link>
-            </p>
-            <p className="text-xs text-slate-500">
-              Phase 7 UI Preview:{' '}
-              <Link
-                to="/dashboard"
-                className="font-medium text-slate-700 underline hover:text-indigo-600"
-              >
-                Go to Dashboard UI
-              </Link>
-            </p>
-          </div>
+          <p className="mt-6 border-t border-slate-200 pt-4 text-center text-sm text-slate-600">
+            Don&apos;t have an account?{' '}
+            <Link
+              to="/register"
+              className="font-semibold text-indigo-600 hover:text-indigo-700"
+            >
+              Create an account
+            </Link>
+          </p>
         </Card>
       </div>
     </main>

@@ -1,13 +1,18 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Briefcase, Eye, EyeOff } from 'lucide-react';
 import Card from '../components/common/Card';
 import Input from '../components/common/Input';
 import Button from '../components/common/Button';
+import ErrorMessage from '../components/common/ErrorMessage';
+import { useAuth } from '../context/AuthContext';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Register() {
+  const { register } = useAuth();
+  const navigate = useNavigate();
+
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -15,9 +20,10 @@ export default function Register() {
     confirmPassword: '',
   });
   const [errors, setErrors] = useState({});
+  const [apiError, setApiError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [uiNotice, setUiNotice] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const validateField = (fieldName, value, currentData = formData) => {
     const trimmed = (value || '').trim();
@@ -36,6 +42,9 @@ export default function Register() {
     if (fieldName === 'password') {
       if (!value || !value.trim()) return 'Password is required';
       if (value.length < 8) return 'Password must be at least 8 characters';
+      if (new TextEncoder().encode(value).length > 72) {
+        return 'Password cannot exceed 72 UTF-8 bytes';
+      }
     }
 
     if (fieldName === 'confirmPassword') {
@@ -54,10 +63,14 @@ export default function Register() {
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
-    if (name === 'password' && errors.confirmPassword && updated.confirmPassword === value) {
+    if (
+      name === 'password' &&
+      errors.confirmPassword &&
+      updated.confirmPassword === value
+    ) {
       setErrors((prev) => ({ ...prev, confirmPassword: '' }));
     }
-    if (uiNotice) setUiNotice('');
+    if (apiError) setApiError('');
   };
 
   const handleBlur = (event) => {
@@ -68,14 +81,18 @@ export default function Register() {
     }
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    setApiError('');
 
     const nextErrors = {
       name: validateField('name', formData.name),
       email: validateField('email', formData.email),
       password: validateField('password', formData.password),
-      confirmPassword: validateField('confirmPassword', formData.confirmPassword),
+      confirmPassword: validateField(
+        'confirmPassword',
+        formData.confirmPassword
+      ),
     };
 
     const filtered = Object.fromEntries(
@@ -89,9 +106,24 @@ export default function Register() {
       return;
     }
 
-    setUiNotice(
-      'Registration form validation passed. Backend account creation will be connected in Phase 8.'
-    );
+    setIsSubmitting(true);
+    try {
+      const data = await register({
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+      });
+
+      if (data?.token) {
+        navigate('/dashboard', { replace: true });
+      } else {
+        navigate('/login', { replace: true });
+      }
+    } catch (error) {
+      setApiError(error.message || 'Registration failed. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -111,14 +143,7 @@ export default function Register() {
 
         <Card>
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
-            {uiNotice && (
-              <div
-                role="status"
-                className="rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-3 text-sm text-indigo-800"
-              >
-                {uiNotice}
-              </div>
-            )}
+            {apiError && <ErrorMessage message={apiError} />}
 
             <Input
               id="register-name"
@@ -211,8 +236,13 @@ export default function Register() {
               }
             />
 
-            <Button type="submit" size="lg" className="w-full">
-              Create Account
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? 'Creating account...' : 'Create Account'}
             </Button>
           </form>
 

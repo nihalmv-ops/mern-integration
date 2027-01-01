@@ -9,6 +9,7 @@ import {
   X,
   Briefcase,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -19,6 +20,7 @@ const NAV_ITEMS = [
 
 export default function Sidebar({ isOpen, onClose }) {
   const navigate = useNavigate();
+  const { logout } = useAuth();
 
   // Close mobile drawer when Escape key is pressed
   useEffect(() => {
@@ -34,10 +36,10 @@ export default function Sidebar({ isOpen, onClose }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  const handleLogoutPreview = () => {
+  const handleLogout = () => {
     onClose();
-    // Phase 8 will clear JWT state here; Phase 7 navigates to /login UI
-    navigate('/login');
+    logout();
+    navigate('/login', { replace: true });
   };
 
   const navContent = (
@@ -100,7 +102,7 @@ export default function Sidebar({ isOpen, onClose }) {
       <div className="border-t border-slate-200 p-3">
         <button
           type="button"
-          onClick={handleLogoutPreview}
+          onClick={handleLogout}
           className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-red-50 hover:text-red-700 cursor-pointer"
         >
           <LogOut className="h-4 w-4 shrink-0" />

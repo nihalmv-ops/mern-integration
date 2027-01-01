@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { Menu, Search } from 'lucide-react';
 import { useState } from 'react';
-import { TEMP_USER } from '../../utils/mockData';
+import { useAuth } from '../../context/AuthContext';
 
 export default function Header({
   title,
@@ -11,6 +11,7 @@ export default function Header({
 }) {
   const [quickSearch, setQuickSearch] = useState('');
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const handleQuickSearch = (event) => {
     event.preventDefault();
@@ -22,8 +23,12 @@ export default function Header({
     }
   };
 
-  const initials = TEMP_USER.name
+  const displayName = user?.name || 'SmartCRM User';
+  const displayEmail = user?.email || '';
+
+  const initials = displayName
     .split(' ')
+    .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0])
     .join('')
@@ -70,13 +75,15 @@ export default function Header({
           className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-100"
         >
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">
-            {initials}
+            {initials || 'U'}
           </span>
           <div className="hidden text-left sm:block">
             <p className="text-sm font-medium leading-tight text-slate-900">
-              {TEMP_USER.name}
+              {displayName}
             </p>
-            <p className="text-xs text-slate-500">{TEMP_USER.email}</p>
+            {displayEmail && (
+              <p className="text-xs text-slate-500">{displayEmail}</p>
+            )}
           </div>
         </Link>
       </div>
