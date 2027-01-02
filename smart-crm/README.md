@@ -2,10 +2,13 @@
 
 A full-stack **MERN (MongoDB, Express.js, React.js, Node.js)** Customer Relationship Management (CRM) web application built as a college assignment. SmartCRM allows users to securely register, sign in with JWT authentication, visualize live customer analytics on a responsive dashboard, and manage their own customer and lead records with full CRUD, search, filtering, sorting, and pagination.
 
-## GitHub Repository
+## GitHub Repository & Live Deployment
 
 - **Repository URL**: `https://github.com/nihalmv-ops/mern-integration.git`
 - **Main Branch**: `master`
+- **Live Frontend (Vercel)**: `https://mern-integration-black.vercel.app`
+- **Live Backend (Render)**: `https://mern-integration-cn6a.onrender.com`
+- **Health Endpoint**: `https://mern-integration-cn6a.onrender.com/api/health`
 
 ## Key Features
 
@@ -198,7 +201,7 @@ Store assignment evidence screenshots in `smart-crm/screenshots/`:
    - `NODE_ENV` = `production`
    - `MONGO_URI` = *(your MongoDB Atlas URI)*
    - `JWT_SECRET` = *(a strong 64-char random hex secret)*
-   - `CLIENT_URL` = *(your deployed Vercel URL, e.g. `https://your-app.vercel.app`)*
+   - `CLIENT_URL` = *(your deployed Vercel URL, e.g. `https://mern-integration-black.vercel.app`)*
 4. Verify `GET https://<your-render-url>/api/health` returns `{"success":true,"message":"SmartCRM API is running","database":"connected"}`.
 
 ### 3. Frontend Deployment on Vercel
