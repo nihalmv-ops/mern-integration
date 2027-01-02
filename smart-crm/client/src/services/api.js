@@ -5,20 +5,22 @@ export const TOKEN_STORAGE_KEY = 'smartcrm_token';
 const configuredApiUrl = import.meta.env?.VITE_API_URL?.trim();
 const isProduction = Boolean(import.meta.env?.PROD);
 
-if (isProduction && !configuredApiUrl) {
-  console.error(
-    'VITE_API_URL is not configured for production. Set VITE_API_URL to your Render backend /api URL.'
-  );
-}
-
-// Never embed localhost URLs into production builds; use VITE_API_URL from environment
-const baseURL = (
+let resolvedBaseUrl = (
   configuredApiUrl || (isProduction ? '/api' : 'http://localhost:5000/api')
 ).replace(/\/+$/, '');
 
+// Ensure full backend URLs configured via VITE_API_URL end with /api
+if (
+  configuredApiUrl &&
+  /^https?:\/\//i.test(resolvedBaseUrl) &&
+  !resolvedBaseUrl.endsWith('/api')
+) {
+  resolvedBaseUrl = `${resolvedBaseUrl}/api`;
+}
+
 // Shared Axios client configured with backend base URL from Vite env
 const api = axios.create({
-  baseURL,
+  baseURL: resolvedBaseUrl,
   headers: {
     'Content-Type': 'application/json',
   },
